@@ -6,6 +6,7 @@ import (
 	"strings"
 	"github.com/Yernur07/assignment1/library"
 	"github.com/Yernur07/assignment1/shapes"
+	"github.com/Yernur07/assignment1/company"
 )
 
 func main() {
@@ -20,7 +21,9 @@ func main() {
 			library.RunMenu(reader)
 		case "2":
 			shapes.Run()
-		case "3", "4":
+		case "3":
+			company.Run()
+		case "4":
 			fmt.Println("Not implemented yet")
 		case "0":
 			return
