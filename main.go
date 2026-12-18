@@ -7,6 +7,7 @@ import (
 	"github.com/Yernur07/assignment1/library"
 	"github.com/Yernur07/assignment1/shapes"
 	"github.com/Yernur07/assignment1/company"
+	"github.com/Yernur07/assignment1/bank"
 )
 
 func main() {
@@ -24,7 +25,7 @@ func main() {
 		case "3":
 			company.Run()
 		case "4":
-			fmt.Println("Not implemented yet")
+			bank.RunMenu(reader)
 		case "0":
 			return
 		default:
