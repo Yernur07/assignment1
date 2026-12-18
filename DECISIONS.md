@@ -1,0 +1,104 @@
+# Decisions
+
+## 1. Why a map for the library and a slice for the bank history?
+`Library` in `library/library.go` keeps books in `map[string]Book` keyed by ID, so `AddBook`, `BorrowBook` and `ReturnBook` find a book with one lookup like `l.books[id]`, and a duplicate ID is easy to detect because a key is unique. `BankAccount` in `bank/bank.go` keeps `Transactions []Transaction` in a slice, because operations happen one after another, the order matters, and the same kind of operation can repeat. If I swapped them, the library would need a loop over all books in every method, and the bank history would be printed in random order by `range`, and I would have to invent a unique key for every transaction.
+
+## 2. A method that must have a pointer receiver
+`Deposit` in `bank/bank.go` must be `func (a *BankAccount) Deposit`. With a value receiver it changes only a copy of the account, so the real `Balance` and `Transactions` stay the same. I checked it by removing the `*`: the Bank menu still printed "Deposit successful.", but Balance showed 0.00, History said "No transactions yet." and Withdraw 30 failed with "insufficient funds". The code still compiled and `go vet` printed nothing. I also tried it with `AddBook` in `library/library.go`, and there it still worked, because `Library` only holds a map and a map is shared between copies.
+
+## 3. Two kinds of employees in one map
+`Company` in `company/company.go` has `employees map[uint64]Employee`, and the value type is the `Employee` interface, so `FullTimeEmployee` and `PartTimeEmployee` can both be stored. `ListEmployees` loops over the map and calls `e.GetDetails()`. It does not check the concrete type: Go looks at which type is inside the interface value and calls that type's own `GetDetails`. That is why full-time employees print the monthly salary and part-time employees print the hourly rate and hours.
+
+## 4. Change request: list available books in the order they were added
+A map does not keep order, so `ListAvailableBooks` in `library/library.go` cannot do this now. I would add a field `order []string` to the `Library` struct, create it in `NewLibrary`, and in `AddBook` do `l.order = append(l.order, b.ID)` after the book is successfully stored. Then `ListAvailableBooks` would loop over `l.order`, take each book with `l.books[id]`, and add it to the result only if `!b.IsBorrowed`. The map would still be used for fast lookup, and the slice would remember the order.
+
+## 5. Checkpoint
+## Checkpoint – week 2 practice, 18.12.2026
+
+Yernur, SE-2516. On my own (no partner): I wrote my answers first and checked them against my own code.
+
+### Summary
+
+- Ping-pong: answered 6 card(s) (✓ 5, ~ 0, ✗ 1), in writing.
+- Bug forecast (on my own): 3 of 3 symptoms forecast right.
+- Recall: 5 of 5 answers about my code exactly right.
+
+### Official check (A1 handout)
+
+| #   | Check                | Result | Note                                                                                                                                                           |
+| --- | -------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | go run, menu, go vet | Passed | Ran go run ., opened items 1 to 4 and exited with 0. go vet ./... printed nothing.                                                                             |
+| 2   | Library errors       | Passed | Added B1 twice: Error: book with ID B1 already exists. Borrowed X9: Error: book X9 not found.                                                                  |
+| 3   | Shapes 3-4-5         | Passed | Shapes menu prints Triangle area: 6.00 perimeter: 12.00.                                                                                                       |
+| 4   | Bank edge cases      | Passed | Deposit 0 refused (deposit amount must be greater than 0). Deposit 100, then withdraw 150 refused (insufficient funds). History shows only 1. Deposit: 100.00. |
+
+- The clearest name, and why: Clearest: ListAvailableBooks. The name says what it returns (books) and the condition (available), so I do not need to open the code.
+- The least clear name, and why: Least clear: Run() in shapes/demo.go. It does not say what it runs. RunMenu in library is better because it says it is a menu.
+
+#### Requirements sweep
+
+| ID  | Requirement                                                                       | Result | Note |
+| --- | --------------------------------------------------------------------------------- | ------ | ---- |
+| P1  | Four lowercase packages; only main.go has package main                            | OK     | –    |
+| P2  | go run . works and go vet ./... is clean                                          | OK     | –    |
+| L1  | Book has ID (string), Title, Author, IsBorrowed (bool)                            | OK     | –    |
+| L2  | Library keeps a map[string]Book; NewLibrary() *Library makes the map              | OK     | –    |
+| L3  | AddBook refuses a duplicate ID                                                    | OK     | –    |
+| L4  | BorrowBook refuses a missing or already borrowed book                             | OK     | –    |
+| L5  | ReturnBook refuses a missing or not borrowed book                                 | OK     | –    |
+| L6  | ListAvailableBooks shows only books that are not borrowed                         | OK     | –    |
+| L7  | Menu: Add, Borrow, Return, List available, Back                                   | OK     | –    |
+| S1  | Shape interface with Area() and Perimeter() (float64)                             | OK     | –    |
+| S2  | Rectangle, Circle, Square, Triangle implement Shape; triangle uses Heron          | OK     | –    |
+| S3  | One []Shape loop prints type, area, perimeter with 2 decimals                     | OK     | –    |
+| C1  | Employee interface with GetDetails() string                                       | OK     | –    |
+| C2  | FullTimeEmployee and PartTimeEmployee both implement Employee                     | OK     | –    |
+| C3  | Company keeps map[uint64]Employee; NewCompany() *Company                          | OK     | –    |
+| C4  | AddEmployee refuses a duplicate ID                                                | OK     | –    |
+| C5  | ListEmployees prints the details of every employee                                | OK     | –    |
+| B1  | BankAccount has AccountNumber, HolderName, Balance (float64), a transaction slice | OK     | –    |
+| B2  | Deposit refuses 0 and negative amounts                                            | OK     | –    |
+| B3  | Withdraw refuses 0, negative and more than the balance                            | OK     | –    |
+| B4  | GetBalance() returns the balance                                                  | OK     | –    |
+| B5  | Only successful operations go into the history                                    | OK     | –    |
+| B6  | Menu: Deposit, Withdraw, Balance, Transaction history, Back                       | OK     | –    |
+
+### Fix before Sunday 23:59
+
+Nothing found in class.
+
+### Ping-pong cards I answered
+
+| Card                          | Req. | Topic              | Result | My prediction or written answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Did what A1 asks |
+| ----------------------------- | ---- | ------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| The star that does not matter | L3   | Pointer receivers  | ✗      | I removed the * from AddBook's receiver in library/library.go, added two books (B1 and B2) and listed them with option 4. Both books were still shown, so everything worked as before. This happens because Library has only one field, books map[string]Book, and a map is copied as a reference. The copy l inside AddBook and the original library created in RunMenu point to the same map, so l.books[b.ID] = b changes shared data. It would not work the same for Deposit in bank/bank.go: Balance is a plain float64 that is copied entirely, so with a value receiver the real balance would not change. That is why the * is required there. | yes              |
+| One loop, four shapes         | S3   | Interfaces         | ✓      | In shapes/demo.go, Run() builds a []Shape and loops over it with for _, s := range list, calling s.Area() and s.Perimeter() on each item without knowing its concrete type, because all four structs implement the Shape interface from shapes/shapes.go. The type name is printed by my helper typeName(s Shape), which uses a type switch (switch s.(type)) to find the concrete type inside the interface. I added Circle{Radius: 2} to the slice and predicted Circle area: 12.57 perimeter: 12.57 before running (π·2·2 and 2·π·2); the program printed exactly that line, in the position where I inserted it, since a slice keeps its order.    | yes              |
+| go vet                        | P2   | Packages and names | ✓      | I predicted that go vet ./... would print nothing for my project, and it did: the output was empty. Then I added fmt.Printf("%d\n", "x") to main in main.go, and vet printed main.go:15:14: fmt.Printf format %d has arg "x" of wrong type string. The program would still compile and run, so the compiler does not catch this kind of mistake, but vet does. I removed the line and ran vet again, and it was clean.                                                                                                                                                                                                                                 | –                |
+| 3-4-5                         | S2   | Interfaces         | ✓      | My program prints Triangle area: 6.00 perimeter: 12.00: the name comes from typeName in shapes/demo.go, then single spaces, and %.2f gives two decimals. The perimeter is 3 + 4 + 5 = 12, and the area from Heron's formula in Triangle.Area() in shapes/shapes.go is √(6·3·2·1) = 6, where 6 is the half-perimeter. I ran Shapes and the output matched my line exactly.                                                                                                                                                                                                                                                                              | –                |
+| Why a map, why a slice?       | L2   | Maps               | ✓      | In library/library.go, AddBook checks if _, exists := l.books[b.ID]; exists, a direct lookup by ID. With a slice I would need a loop over all books in AddBook, BorrowBook and ReturnBook, which is more code and slower. In bank/bank.go, Deposit and Withdraw use append(a.Transactions, ...), and bank/menu.go prints the history with range. With a map the order would be random and I would need to invent keys, so the history would no longer be in the order the operations happened.                                                                                                                                                         | yes              |
+| x = append(x, …)              | B5   | Slices and append  | ✓      | The transaction is added in Deposit and Withdraw in bank/bank.go: a.Transactions = append(a.Transactions, Transaction{...}). When I removed a.Transactions =, go build failed with bank\bank.go:24:3: append(a.Transactions, Transaction{…}) (value of type []Transaction) is not used. I must assign the result because append does not change the slice I pass in; it returns a new slice with the new element (and a bigger array if the old one is full). Without the assignment, a.Transactions would keep its old length and the history would stay empty. I put the assignment back and the build passed.                                       | yes              |
+
+### Bug forecast – on my own
+
+| Bug                    | My forecast                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | What I saw                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Result |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Lost side              | My forecast was right: the Triangle line changed to Triangle area: 1.15 perimeter: 7.00, and the other shapes stayed the same. The bug compiled and go vet printed nothing, so only running the Shapes menu and comparing with the expected 6.00 / 12.00 for the 3-4-5 triangle revealed it. The area was wrong too, because Triangle.Area() in shapes/shapes.go calls t.Perimeter() to get the half-perimeter for Heron's formula, so one wrong method broke the other. I restored + t.SideC and the output was 6.00 and 12.00 again. | After removing + t.SideC from Triangle.Perimeter in shapes/shapes.go, go run . (Shapes menu) printed Triangle area: 1.15 perimeter: 7.00 instead of 6.00 and 12.00. The other shapes were unchanged. go vet ./... printed nothing, and the program compiled without errors. So this bug is invisible to the compiler and to vet, and I only found it by running the program and comparing with the known answer for the 3-4-5 triangle.                                                | ✓      |
+| Deposit loses its star | I expect the Bank menu (option 4) to behave wrongly. With a value receiver, Deposit in bank/bank.go works on a copy of BankAccount, so my real account in RunMenu does not change. Deposit 100 should still print "Deposit successful." (the method returns nil), but Balance should show 0.00, History should say "No transactions yet.", and Withdraw 30 should fail with "insufficient funds". The code will still compile and go vet will print nothing.                                                                           | After removing the * from Deposit in bank/bank.go, go run . (Bank menu) printed "Deposit successful." for 100, but Balance showed 0.00, History said "No transactions yet." and Withdraw 30 failed with "insufficient funds". go vet ./... printed nothing and the program compiled without errors. So the bug is invisible to the compiler and to vet: Deposit changed only a copy of BankAccount, and I found the problem only by running the menu and checking Balance and History. | ✓      |
+| Circle confusion       | I expect the Circle line in the Shapes menu (option 2) to change. After I replace math.Pi * c.Radius * c.Radius with 2 * math.Pi * c.Radius in Circle.Area in shapes/shapes.go, the circle with radius 1 should print Circle area: 6.28 perimeter: 6.28: the area becomes equal to the perimeter instead of 3.14. Circle.Perimeter and the other shapes should not change. The code will still compile and go vet ./... will print nothing, so I can only see the bug by running the program and checking the numbers.                 | After changing Circle.Area in shapes/shapes.go to 2 * math.Pi * c.Radius, go run . (Shapes menu) printed Circle area: 6.28 perimeter: 6.28 instead of 3.14 and 6.28. The other shapes did not change. go vet ./... printed nothing and the program compiled without errors, so the compiler and vet cannot see this bug. I only noticed it by running the Shapes menu and comparing the numbers with what a circle of radius 1 should give.                                            | ✓      |
+
+### Recall – my code from memory
+
+| Question                                                                       | My answer                                                                                                                                                                                                                                               | Result |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| The exact name and type of the field where BankAccount keeps its transactions. | Transactions []Transaction. It is a slice of Transaction structs (each has Type string and Amount float64), declared in bank/bank.go.                                                                                                                   | ✓      |
+| The exact error message when you borrow a book that does not exist.            | book X9 not found (the format is book %s not found, created with fmt.Errorf in BorrowBook in library/library.go). In the menu it is printed as Error: book X9 not found.                                                                                | ✓      |
+| Which of your BankAccount methods have a pointer receiver?                     | Deposit, Withdraw and GetBalance all use (a *BankAccount). The * is essential for Deposit and Withdraw, because they change Balance and Transactions; with a value receiver they would change only a copy.                                              | ✓      |
+| How does your Shapes loop print the type name (Rectangle, Circle…)?            | In shapes/demo.go, the helper typeName(s Shape) uses a type switch (switch s.(type)) and returns "Rectangle", "Circle", "Square" or "Triangle". The loop for _, s := range list passes that name to fmt.Printf("%s area: %.2f perimeter: %.2f\n", ...). | ✓      |
+| Key type and value type of the map in Company.                                 | map[uint64]Employee: the key type is uint64 (the employee ID) and the value type is the Employee interface, so one map can hold both FullTimeEmployee and PartTimeEmployee.                                                                             | ✓      |
+
+### To revise before the Defence Quiz
+
+- Nothing marked weak today.
+
+### What I changed after the checkpoint
+Nothing
