@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"github.com/Yernur07/assignment1/library"
+	"github.com/Yernur07/assignment1/shapes"
 )
 
 func main() {
@@ -17,7 +18,9 @@ func main() {
 		switch strings.TrimSpace(line) {
 		case "1":
 			library.RunMenu(reader)
-		case "2", "3", "4":
+		case "2":
+			shapes.Run()
+		case "3", "4":
 			fmt.Println("Not implemented yet")
 		case "0":
 			return
